@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Missão Prevenção IST – Escape Room Digital</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#020810;--bg2:#030d1a;
+  --cyan:#00e5ff;--cyan2:#0099bb;
+  --green:#00ff88;--red:#ff1a3c;--yellow:#ffd700;
+  --panel:rgba(4,18,36,.9);--border:rgba(0,229,255,.2);
+  --gc:0 0 12px rgba(0,229,255,.55),0 0 30px rgba(0,229,255,.2);
+  --gg:0 0 12px rgba(0,255,136,.55),0 0 30px rgba(0,255,136,.2);
+  --gr:0 0 12px rgba(255,26,60,.55),0 0 30px rgba(255,26,60,.2);
+}
+html,body{width:100%;height:100%;overflow:hidden;font-family:'Share Tech Mono','Courier New',monospace;background:var(--bg);color:#a0c8e0}
+/* scanline CRT */
+body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.06) 0,rgba(0,0,0,.06) 2px,transparent 2px,transparent 4px);pointer-events:none;z-index:9999}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .55s ease}
+.screen.active{opacity:1;pointer-events:all}
+/* ====== MENU ====== */
+#s-menu .mbg{position:absolute;inset:0;background:radial-gradient(ellipse 90% 65% at 50% 70%,rgba(0,55,110,.45) 0%,transparent 70%),var(--bg)}
+#s-menu .mgrid{position:absolute;inset:0;background:linear-gradient(rgba(0,229,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,.04) 1px,transparent 1px);background-size:60px 60px;animation:bgScroll 22s linear infinite}
+@keyframes bgScroll{to{background-position:60px 60px}}
+.mbody{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:1.75rem;text-align:center;padding:2rem}
+.mtag{font-size:.62rem;letter-spacing:6px;color:var(--cyan2);border:1px solid rgba(0,229,255,.2);padding:.35rem 1.5rem;animation:blink 2.5s step-end infinite}
+@keyframes blink{50%{opacity:.35}}
+.mtitle{font-family:'Orbitron',sans-serif;font-size:clamp(2.2rem,6.5vw,4.8rem);font-weight:900;line-height:1;letter-spacing:4px;color:#fff;text-shadow:var(--gc),0 0 80px rgba(0,160,255,.15);position:relative}
+.mtitle span{color:var(--cyan);display:block;letter-spacing:7px;font-size:.75em}
+.mtitle::before{content:'MISSÃO';position:absolute;top:0;left:50%;transform:translateX(-50%);color:#ff0040;animation:gA 4.5s infinite;clip-path:polygon(0 0,100% 0,100% 40%,0 40%);opacity:0;pointer-events:none}
+.mtitle::after{content:'MISSÃO';position:absolute;top:0;left:50%;transform:translateX(-50%);color:#00ffff;animation:gB 4.5s infinite;clip-path:polygon(0 58%,100% 58%,100% 100%,0 100%);opacity:0;pointer-events:none}
+@keyframes gA{93%{opacity:0;transform:translateX(-50%)}94%{opacity:.7;transform:translateX(calc(-50% - 4px))}95.5%{opacity:.7;transform:translateX(calc(-50% + 3px))}96%{opacity:0}}
+@keyframes gB{90%{opacity:0;transform:translateX(-50%)}91%{opacity:.5;transform:translateX(calc(-50% + 5px))}92.5%{opacity:.5;transform:translateX(calc(-50% - 3px))}93%{opacity:0}}
+.mbrief{max-width:470px;padding:1.4rem 1.9rem;background:rgba(0,16,34,.85);border:1px solid var(--border);font-size:.84rem;line-height:1.95;color:rgba(160,210,240,.9);position:relative}
+.mbrief::before{content:'▶ BRIEFING DA MISSÃO';position:absolute;top:-.6rem;left:1.5rem;background:var(--bg);padding:0 .5rem;font-size:.58rem;letter-spacing:3px;color:var(--cyan)}
+.btn-start{font-family:'Orbitron',sans-serif;font-size:.95rem;font-weight:700;letter-spacing:5px;color:var(--bg);background:var(--cyan);border:none;padding:.95rem 3rem;cursor:pointer;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);box-shadow:var(--gc);animation:sPulse 2s ease-in-out infinite;transition:background .2s}
+@keyframes sPulse{50%{box-shadow:0 0 30px rgba(0,229,255,.9),0 0 65px rgba(0,229,255,.3)}}
+.btn-start:hover{background:#fff}
+/* ====== ROOM ====== */
+#s-room{padding:0;background:var(--bg)}
+.hud{position:absolute;top:0;left:0;right:0;height:56px;background:rgba(1,6,14,.95);border-bottom:1px solid rgba(0,229,255,.15);display:flex;align-items:center;justify-content:space-between;padding:0 1.8rem;z-index:30}
+.hud-name{font-family:'Orbitron',sans-serif;font-size:.68rem;color:var(--cyan);letter-spacing:4px;display:flex;align-items:center;gap:.7rem}
+.hdot{width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:var(--gr);animation:blink 1s ease-in-out infinite}
+.hcodes{display:flex;gap:5px;align-items:center}
+.hlbl{font-size:.56rem;letter-spacing:3px;color:rgba(0,229,255,.4);margin-right:5px}
+.cbox{width:40px;height:40px;border:2px solid rgba(0,229,255,.18);background:rgba(0,15,32,.7);display:flex;align-items:center;justify-content:center;font-family:'Orbitron',sans-serif;font-size:1.1rem;font-weight:700;color:rgba(0,229,255,.22);transition:all .45s}
+.cbox.lit{border-color:var(--cyan);color:var(--cyan);box-shadow:var(--gc);animation:cIn .6s cubic-bezier(.34,1.56,.64,1)}
+@keyframes cIn{from{transform:scale(0)rotate(-180deg);opacity:0}}
+.rwrap{position:absolute;top:56px;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+/* SVG room clickable objects */
+.ro{cursor:pointer}
+.ro .gb{opacity:0;transition:opacity .3s}
+.ro:hover .gb{opacity:1}
+.ro .rl{transition:transform .3s;transform-origin:center}
+.ro:hover .rl{transform:translateY(-3px)}
+.ro .dck{opacity:0;transition:opacity .4s}
+.ro.done .dck{opacity:1}
+.ro.done .gb{opacity:.5}
+/* Door completed state */
+#obj-door.unlocked .lock-grp{display:none}
+#obj-door.unlocked .unlock-grp{display:block}
+#obj-door .unlock-grp{display:none}
+.btn-final{position:absolute;bottom:1.3rem;left:50%;transform:translateX(-50%);font-family:'Orbitron',sans-serif;font-size:.76rem;letter-spacing:4px;color:var(--green);background:rgba(0,255,136,.06);border:1px solid var(--green);padding:.7rem 2rem;cursor:pointer;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);opacity:0;pointer-events:none;transition:opacity .5s;box-shadow:var(--gg);animation:gPulse 2s ease-in-out infinite;z-index:30}
+@keyframes gPulse{50%{box-shadow:0 0 30px rgba(0,255,136,.85),0 0 60px rgba(0,255,136,.25)}}
+.btn-final.vis{opacity:1;pointer-events:all}
+/* ====== CHALLENGE ====== */
+#s-challenge{background:rgba(1,5,12,.97);z-index:20}
+.cpanel{width:min(600px,95vw);background:var(--panel);border:1px solid var(--border);position:relative;overflow-y:auto;overflow-x:hidden;animation:panIn .45s cubic-bezier(.34,1.56,.64,1)}
+@keyframes panIn{from{opacity:0;transform:translateY(35px)scale(.93)}}
+.cbar{height:3px;background:linear-gradient(90deg,var(--cyan),#0055ff,var(--cyan));background-size:200% 100%;animation:barA 2s linear infinite}
+@keyframes barA{to{background-position:200%}}
+.cbody{padding:1.9rem 2.4rem 4rem 2.4rem}
+.ctag{font-size:.6rem;letter-spacing:5px;color:var(--cyan2);margin-bottom:.5rem}
+.cico{font-size:2.4rem;margin-bottom:.9rem;display:block;filter:drop-shadow(0 0 8px rgba(0,229,255,.4))}
+.cq{font-family:'Orbitron',sans-serif;font-size:.9rem;font-weight:700;color:#deeeff;line-height:1.75;margin-bottom:1.65rem}
+.copts{display:flex;flex-direction:column;gap:.55rem}
+.opt{display:flex;align-items:center;gap:1rem;padding:.82rem 1.2rem;background:rgba(0,10,24,.75);border:1px solid rgba(0,229,255,.14);cursor:pointer;font-size:.875rem;color:rgba(155,210,240,.9);transition:all .18s;position:relative;overflow:hidden;text-align:left}
+.opt::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--cyan);transform:scaleY(0);transition:transform .18s}
+.opt:hover{background:rgba(0,229,255,.08);border-color:var(--cyan);color:#fff;transform:translateX(4px)}
+.opt:hover::before{transform:scaleY(1)}
+.opt.correct{background:rgba(0,255,136,.1);border-color:var(--green);color:var(--green);transform:none}
+.opt.correct::before{background:var(--green);transform:scaleY(1)}
+.opt.wrong{background:rgba(255,26,60,.08);border-color:var(--red);color:rgba(255,26,60,.7);transform:none}
+.opt.wrong::before{background:var(--red);transform:scaleY(1)}
+.opt.dis{pointer-events:none;opacity:.55}
+.opt.correct.dis{opacity:1}
+.okey{font-family:'Orbitron',sans-serif;font-size:.72rem;font-weight:700;color:var(--cyan);min-width:18px}
+.opt.correct .okey{color:var(--green)}
+.opt.wrong .okey{color:var(--red)}
+.cfb{margin-top:1.2rem;padding:1rem 1.2rem;background:rgba(0,255,136,.05);border:1px solid rgba(0,255,136,.2);display:none;gap:.7rem;align-items:flex-start;animation:fUp .4s ease}
+.cfb.show{display:flex}
+@keyframes fUp{from{opacity:0;transform:translateY(8px)}}
+.cfbt{font-size:.84rem;color:var(--green);line-height:1.65}
+.ccode{margin-top:1.2rem;padding:1rem 1.2rem;background:rgba(0,20,50,.55);border:1px solid var(--border);display:none;flex-direction:column;align-items:center;gap:.4rem}
+.ccode.show{display:flex}
+.cclbl{font-size:.57rem;letter-spacing:5px;color:var(--cyan2)}
+.ccnum{font-family:'Orbitron',sans-serif;font-size:3rem;font-weight:900;color:var(--cyan);text-shadow:var(--gc);animation:nIn .6s cubic-bezier(.34,1.56,.64,1)}
+@keyframes nIn{from{transform:rotateY(-180deg)scale(0);opacity:0}}
+.bcont{margin-top:1.4rem;width:100%;font-family:'Orbitron',sans-serif;font-size:.78rem;letter-spacing:4px;font-weight:700;color:var(--bg);background:var(--cyan);border:none;padding:.88rem;cursor:pointer;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);display:none;transition:background .2s}
+.bcont.show{display:block}
+.bcont:hover{background:#fff}
+/* ====== FINAL ====== */
+#s-final{background:rgba(1,5,12,.97);z-index:20}
+.fwrap{display:flex;flex-direction:column;align-items:center;gap:1.65rem;text-align:center;padding:2rem;max-width:470px}
+.fttl{font-family:'Orbitron',sans-serif;font-size:1rem;letter-spacing:4px;color:var(--cyan)}
+.fdoor{animation:dFloat 3.5s ease-in-out infinite}
+@keyframes dFloat{50%{transform:translateY(-8px)}}
+.finst{font-size:.76rem;letter-spacing:3px;color:rgba(160,210,240,.5)}
+.pwrow{display:flex;gap:.7rem}
+.dig{width:60px;height:76px;background:rgba(0,16,36,.88);border:2px solid rgba(0,229,255,.2);color:var(--cyan);font-family:'Orbitron',sans-serif;font-size:2rem;font-weight:900;text-align:center;outline:none;transition:all .2s;caret-color:var(--cyan)}
+.dig:focus{border-color:var(--cyan);box-shadow:var(--gc);background:rgba(0,229,255,.04)}
+.bunlock{font-family:'Orbitron',sans-serif;font-size:.86rem;font-weight:700;letter-spacing:4px;color:var(--bg);background:var(--cyan);border:none;padding:.88rem 2.4rem;cursor:pointer;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);box-shadow:var(--gc);transition:background .2s}
+.bunlock:hover{background:#fff}
+.fmsg{padding:.82rem 1.4rem;border:1px solid;font-family:'Orbitron',sans-serif;font-size:.82rem;letter-spacing:3px;display:none;animation:fUp .4s ease}
+.fmsg.ok{border-color:var(--green);color:var(--green);display:block}
+.fmsg.no{border-color:var(--red);color:var(--red);display:block}
+.bhint{margin-top:.5rem;font-size:.68rem;letter-spacing:2px;color:rgba(0,229,255,.4);cursor:pointer;border:none;background:transparent;color:rgba(0,229,255,.4)}
+.bhint:hover{color:var(--cyan)}
+/* ====== VICTORY ====== */
+#s-victory{background:radial-gradient(ellipse at center,rgba(0,30,65,.97) 0%,rgba(1,5,12,.99) 100%);z-index:25}
+.vinner{display:flex;flex-direction:column;align-items:center;gap:1.7rem;text-align:center;padding:2rem;max-width:580px;animation:vIn .85s cubic-bezier(.34,1.56,.64,1)}
+@keyframes vIn{from{opacity:0;transform:scale(.55)rotate(-6deg)}}
+.vbadge{font-size:4.5rem;filter:drop-shadow(0 0 25px rgba(0,229,255,.55));animation:vSpin 1.2s ease}
+@keyframes vSpin{from{transform:rotateY(0)scale(0);opacity:0}to{transform:rotateY(720deg)scale(1);opacity:1}}
+.vttl{font-family:'Orbitron',sans-serif;font-size:clamp(1.4rem,5vw,2.4rem);font-weight:900;color:var(--green);text-shadow:var(--gg);letter-spacing:4px}
+.vsub{font-family:'Orbitron',sans-serif;font-size:.92rem;color:var(--cyan);letter-spacing:5px}
+.vfacts{text-align:left;width:100%;padding:1.4rem;background:var(--panel);border:1px solid var(--border);font-size:.81rem;line-height:1.9;color:rgba(155,210,240,.85)}
+.vftl{font-family:'Orbitron',sans-serif;font-size:.58rem;letter-spacing:5px;color:var(--cyan);margin-bottom:.7rem;display:block}
+.vf{display:flex;gap:.5rem;margin-bottom:.3rem}
+.vf::before{content:'▸';color:var(--cyan);flex-shrink:0}
+.brestart{font-family:'Orbitron',sans-serif;font-size:.72rem;letter-spacing:4px;color:var(--cyan);background:transparent;border:1px solid var(--cyan);padding:.72rem 1.9rem;cursor:pointer;transition:all .3s}
+.brestart:hover{background:var(--cyan);color:var(--bg)}
+/* progress bar */
+#pgbar{position:fixed;bottom:0;left:0;height:3px;background:var(--cyan);box-shadow:var(--gc);transition:width .65s ease;z-index:9998}
+/* Back btn */
+.bback{position:absolute;top:1.2rem;left:1.5rem;font-family:'Orbitron',sans-serif;font-size:.65rem;letter-spacing:3px;color:rgba(0,229,255,.5);background:transparent;border:1px solid rgba(0,229,255,.2);padding:.45rem 1rem;cursor:pointer;transition:all .2s}
+.bback:hover{color:var(--cyan);border-color:var(--cyan)}
+/* Pulse object animation on room */
+@keyframes objPulse{0%,100%{filter:drop-shadow(0 0 4px rgba(0,229,255,.2))}50%{filter:drop-shadow(0 0 12px rgba(0,229,255,.5))}}
+.ro:not(.done){animation:objPulse 3s ease-in-out infinite}
+@media (max-width: 768px){
+
+  .cpanel{
+      max-height:85vh;
+      overflow-y:auto;
+  }
+
+  .cbody{
+      padding:1rem 1rem 5rem 1rem;
+  }
+
+}
+</style>
+</head>
+<body>
+
+<canvas id="cvs" style="position:fixed;inset:0;pointer-events:none;z-index:1"></canvas>
+<div id="pgbar" style="width:0"></div>
+
+<!-- ===== SCREEN 1: MENU ===== -->
+<div id="s-menu" class="screen active">
+  <div class="mbg"></div>
+  <div class="mgrid"></div>
+  <div class="mbody">
+    <div class="mtag">◈ AGÊNCIA DE SAÚDE DIGITAL ◈</div>
+    <h1 class="mtitle">MISSÃO<span>PREVENÇÃO IST</span></h1>
+    <div class="mbrief">
+      "O Centro de Informações em Saúde foi bloqueado por um vírus digital.
+      Para recuperar os dados e abrir a saída, vocês precisam resolver
+      desafios sobre ISTs. Cada objeto da sala esconde um código."
+    </div>
+    <button class="btn-start" onclick="startGame()">▶ INICIAR MISSÃO</button>
+    <div style="font-size:.58rem;letter-spacing:3px;color:rgba(0,229,255,.28);margin-top:-.5rem">4 DESAFIOS &nbsp;•&nbsp; 1 SENHA &nbsp;•&nbsp; BOA SORTE, AGENTE</div>
+  </div>
+</div>
+
+<!-- ===== SCREEN 2: ROOM ===== -->
+<div id="s-room" class="screen">
+  <div class="hud">
+    <div class="hud-name">
+      <span class="hdot"></span>
+      <span>SALA DE OPERAÇÕES — MISSÃO ATIVA</span>
+    </div>
+    <div class="hcodes">
+      <span class="hlbl">CÓDIGO:</span>
+      <div class="cbox" id="cb0">—</div>
+      <div class="cbox" id="cb1">—</div>
+      <div class="cbox" id="cb2">—</div>
+      <div class="cbox" id="cb3">—</div>
+    </div>
+  </div>
+
+  <div class="rwrap">
+    <svg id="room-svg" viewBox="0 0 900 560" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;max-width:1100px">
+      <defs>
+        <filter id="fcyan" x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur stdDeviation="5" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="fred" x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur stdDeviation="5" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="fgreen" x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur stdDeviation="5" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <linearGradient id="gFloor" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#040e1e"/>
+          <stop offset="100%" stop-color="#020810"/>
+        </linearGradient>
+        <linearGradient id="gWall" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#05101f"/>
+          <stop offset="100%" stop-color="#040d1c"/>
+        </linearGradient>
+        <linearGradient id="gCeil" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#020b18"/>
+          <stop offset="100%" stop-color="#040e1c"/>
+        </linearGradient>
+        <linearGradient id="gLeft" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#040c19"/>
+          <stop offset="100%" stop-color="#050f1c"/>
+        </linearGradient>
+        <linearGradient id="gRight" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#050f1c"/>
+          <stop offset="100%" stop-color="#040c19"/>
+        </linearGradient>
+        <!-- Screen glow gradient -->
+        <radialGradient id="gScreen" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="rgba(0,229,255,0.18)"/>
+          <stop offset="100%" stop-color="rgba(0,20,50,0.1)"/>
+        </radialGradient>
+      </defs>
+
+      <!-- ========== ROOM GEOMETRY ========== -->
+
+      <!-- Ceiling -->
+      <polygon points="0,0 900,0 700,80 200,80" fill="url(#gCeil)" stroke="rgba(0,229,255,.04)" stroke-width="1"/>
+
+      <!-- Left wall -->
+      <polygon points="0,0 200,80 200,350 0,560" fill="url(#gLeft)" stroke="none"/>
+      <line x1="1" y1="1" x2="200" y2="80" stroke="rgba(0,229,255,.18)" stroke-width="1.5"/>
+      <line x1="0" y1="558" x2="200" y2="350" stroke="rgba(0,229,255,.06)" stroke-width="1"/>
+      <!-- Left wall panels -->
+      <polygon points="20,80 110,112 110,290 20,265" fill="rgba(0,229,255,.02)" stroke="rgba(0,229,255,.04)" stroke-width=".5"/>
+      <polygon points="20,290 110,310 110,450 20,435" fill="rgba(0,229,255,.02)" stroke="rgba(0,229,255,.04)" stroke-width=".5"/>
+
+      <!-- Right wall -->
+      <polygon points="700,80 900,0 900,560 700,350" fill="url(#gRight)" stroke="none"/>
+      <line x1="899" y1="1" x2="700" y2="80" stroke="rgba(0,229,255,.18)" stroke-width="1.5"/>
+      <line x1="900" y1="558" x2="700" y2="350" stroke="rgba(0,229,255,.06)" stroke-width="1"/>
+      <!-- Right wall panels -->
+      <polygon points="790,90 700,112 700,290 790,268" fill="rgba(0,229,255,.02)" stroke="rgba(0,229,255,.04)" stroke-width=".5"/>
+      <polygon points="790,290 700,310 700,450 790,432" fill="rgba(0,229,255,.02)" stroke="rgba(0,229,255,.04)" stroke-width=".5"/>
+
+      <!-- Back wall -->
+      <rect x="200" y="80" width="500" height="270" fill="url(#gWall)"/>
+      <line x1="200" y1="80" x2="700" y2="80" stroke="rgba(0,229,255,.3)" stroke-width="1.5"/>
+      <line x1="200" y1="350" x2="700" y2="350" stroke="rgba(0,229,255,.1)" stroke-width="1"/>
+      <line x1="200" y1="80" x2="200" y2="350" stroke="rgba(0,229,255,.1)" stroke-width="1"/>
+      <line x1="700" y1="80" x2="700" y2="350" stroke="rgba(0,229,255,.1)" stroke-width="1"/>
+      <!-- Back wall grid -->
+      <line x1="330" y1="80" x2="330" y2="350" stroke="rgba(0,229,255,.04)" stroke-width="1" stroke-dasharray="5,10"/>
+      <line x1="450" y1="80" x2="450" y2="350" stroke="rgba(0,229,255,.04)" stroke-width="1" stroke-dasharray="5,10"/>
+      <line x1="570" y1="80" x2="570" y2="350" stroke="rgba(0,229,255,.04)" stroke-width="1" stroke-dasharray="5,10"/>
+      <line x1="200" y1="170" x2="700" y2="170" stroke="rgba(0,229,255,.04)" stroke-width="1" stroke-dasharray="5,10"/>
+      <line x1="200" y1="260" x2="700" y2="260" stroke="rgba(0,229,255,.04)" stroke-width="1" stroke-dasharray="5,10"/>
+      <!-- Back wall ceiling light strips -->
+      <rect x="280" y="81" width="130" height="5" rx="2" fill="rgba(0,229,255,.1)"/>
+      <rect x="490" y="81" width="130" height="5" rx="2" fill="rgba(0,229,255,.1)"/>
+      <rect x="280" y="81" width="130" height="2" rx="1" fill="rgba(0,229,255,.35)"/>
+      <rect x="490" y="81" width="130" height="2" rx="1" fill="rgba(0,229,255,.35)"/>
+      <!-- Light halos on ceiling -->
+      <ellipse cx="345" cy="84" rx="65" ry="8" fill="rgba(0,229,255,.06)"/>
+      <ellipse cx="555" cy="84" rx="65" ry="8" fill="rgba(0,229,255,.06)"/>
+
+      <!-- Floor -->
+      <polygon points="200,350 700,350 900,560 0,560" fill="url(#gFloor)" stroke="rgba(0,229,255,.06)" stroke-width="1"/>
+      <!-- Floor perspective lines to VP (450,215) -->
+      <line x1="0" y1="560" x2="450" y2="215" stroke="rgba(0,229,255,.055)" stroke-width=".7"/>
+      <line x1="150" y1="560" x2="450" y2="215" stroke="rgba(0,229,255,.05)" stroke-width=".7"/>
+      <line x1="300" y1="560" x2="450" y2="215" stroke="rgba(0,229,255,.05)" stroke-width=".7"/>
+      <line x1="450" y1="560" x2="450" y2="215" stroke="rgba(0,229,255,.05)" stroke-width=".7"/>
+      <line x1="600" y1="560" x2="450" y2="215" stroke="rgba(0,229,255,.05)" stroke-width=".7"/>
+      <line x1="750" y1="560" x2="450" y2="215" stroke="rgba(0,229,255,.055)" stroke-width=".7"/>
+      <line x1="900" y1="560" x2="450" y2="215" stroke="rgba(0,229,255,.055)" stroke-width=".7"/>
+      <!-- Floor horizontal cross-lines -->
+      <line x1="183" y1="398" x2="717" y2="398" stroke="rgba(0,229,255,.04)" stroke-width=".7"/>
+      <line x1="141" y1="436" x2="759" y2="436" stroke="rgba(0,229,255,.04)" stroke-width=".7"/>
+      <line x1="88" y1="476" x2="812" y2="476" stroke="rgba(0,229,255,.04)" stroke-width=".7"/>
+      <line x1="30" y1="520" x2="870" y2="520" stroke="rgba(0,229,255,.035)" stroke-width=".7"/>
+      <!-- Floor light pools from ceiling -->
+      <ellipse cx="345" cy="430" rx="90" ry="22" fill="rgba(0,229,255,.025)"/>
+      <ellipse cx="555" cy="430" rx="90" ry="22" fill="rgba(0,229,255,.025)"/>
+
+      <!-- ========== OBJECT 1: DOOR (Back wall left — VISUAL ONLY) ========== -->
+      <g id="obj-door">
+        <!-- Door frame outer -->
+        <rect x="220" y="118" width="110" height="232" fill="#0c1628" stroke="rgba(0,229,255,.12)" stroke-width="1.5"/>
+        <!-- Door frame inner / reveal -->
+        <rect x="228" y="126" width="94" height="216" fill="#07101e"/>
+        <!-- Upper door panel -->
+        <rect x="236" y="133" width="79" height="85" rx="1" fill="#08111e" stroke="rgba(0,229,255,.07)" stroke-width="1"/>
+        <!-- Lower door panel -->
+        <rect x="236" y="228" width="79" height="105" rx="1" fill="#08111e" stroke="rgba(0,229,255,.07)" stroke-width="1"/>
+        <!-- Door handle -->
+        <rect x="304" y="225" width="9" height="24" rx="4.5" fill="#2a4060" stroke="rgba(0,229,255,.2)" stroke-width=".5"/>
+        <!-- Keypad panel on wall -->
+        <rect x="342" y="188" width="32" height="44" rx="2" fill="#0c1b2e" stroke="rgba(0,229,255,.28)" stroke-width="1"/>
+        <circle cx="352" cy="198" r="3" fill="rgba(0,229,255,.15)"/>
+        <circle cx="364" cy="198" r="3" fill="rgba(255,100,100,.1)"/>
+        <rect x="348" y="206" width="7" height="5" rx="1" fill="rgba(0,229,255,.12)"/>
+        <rect x="358" y="206" width="7" height="5" rx="1" fill="rgba(0,229,255,.1)"/>
+        <rect x="348" y="215" width="7" height="5" rx="1" fill="rgba(0,229,255,.1)"/>
+        <rect x="358" y="215" width="7" height="5" rx="1" fill="rgba(0,229,255,.12)"/>
+        <rect x="348" y="224" width="18" height="5" rx="1" fill="rgba(0,229,255,.08)"/>
+        <!-- LOCK (normal) -->
+        <g class="lock-grp" transform="translate(275,195)">
+          <rect x="-16" y="2" width="32" height="26" rx="4" fill="#14223a" stroke="#ff1a3c" stroke-width="1.5"/>
+          <path d="M-9,-12 Q-9,-25 0,-25 Q9,-25 9,-12 L9,4 L-9,4 Z" fill="none" stroke="#ff1a3c" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="0" cy="13" r="5.5" fill="rgba(0,0,0,.5)" stroke="#ff1a3c" stroke-width="1"/>
+          <rect x="-2.5" y="14" width="5" height="9" rx="1" fill="rgba(255,26,60,.55)"/>
+        </g>
+        <!-- UNLOCKED icon (hidden until all done) -->
+        <g class="unlock-grp" transform="translate(275,195)">
+          <rect x="-16" y="2" width="32" height="26" rx="4" fill="#0a2a14" stroke="#00ff88" stroke-width="1.5"/>
+          <path d="M-9,-12 Q-9,-25 0,-25 Q9,-25 9,-12" fill="none" stroke="#00ff88" stroke-width="2.5" stroke-linecap="round" transform="rotate(-30, 0, -12)"/>
+          <text x="0" y="20" text-anchor="middle" fill="#00ff88" font-size="14">✓</text>
+        </g>
+        <!-- "TRANCADA" label -->
+        <text x="275" y="363" text-anchor="middle" fill="rgba(255,80,80,.45)" font-family="Orbitron,sans-serif" font-size="7" letter-spacing="2">PORTA [TRANCADA]</text>
+      </g>
+
+      <!-- ========== OBJECT 2: NOTICE BOARD (onclick=openChallenge(2)) ========== -->
+      <g id="obj-board" class="ro" onclick="openChallenge(2)" data-obj="2">
+        <!-- Board frame -->
+        <rect x="490" y="115" width="198" height="165" rx="2" fill="#120d05" stroke="rgba(140,90,20,.4)" stroke-width="2"/>
+        <!-- Cork surface -->
+        <rect x="498" y="122" width="183" height="150" rx="1" fill="#0f0d07"/>
+        <!-- Papers -->
+        <rect x="505" y="128" width="78" height="54" rx="1" fill="#18160d" transform="rotate(-1.5 544 155)"/>
+        <line x1="510" y1="139" x2="573" y2="139" stroke="rgba(200,190,140,.22)" stroke-width="1"/>
+        <line x1="510" y1="147" x2="573" y2="147" stroke="rgba(200,190,140,.18)" stroke-width="1"/>
+        <line x1="510" y1="155" x2="573" y2="155" stroke="rgba(200,190,140,.14)" stroke-width="1"/>
+        <rect x="598" y="130" width="73" height="48" rx="1" fill="#171208" transform="rotate(1 634 154)"/>
+        <line x1="603" y1="141" x2="660" y2="141" stroke="rgba(200,190,140,.2)" stroke-width="1"/>
+        <line x1="603" y1="149" x2="660" y2="149" stroke="rgba(200,190,140,.16)" stroke-width="1"/>
+        <line x1="603" y1="157" x2="660" y2="157" stroke="rgba(200,190,140,.12)" stroke-width="1"/>
+        <!-- Card with health info -->
+        <rect x="507" y="193" width="58" height="70" rx="1" fill="#0e1508" transform="rotate(2 536 228)"/>
+        <text x="512" y="206" fill="rgba(0,200,80,.45)" font-size="6.5" font-family="Share Tech Mono">IST INFO</text>
+        <line x1="512" y1="213" x2="558" y2="213" stroke="rgba(0,200,80,.2)" stroke-width="1"/>
+        <line x1="512" y1="220" x2="558" y2="220" stroke="rgba(0,200,80,.15)" stroke-width="1"/>
+        <line x1="512" y1="227" x2="558" y2="227" stroke="rgba(0,200,80,.12)" stroke-width="1"/>
+        <line x1="512" y1="234" x2="558" y2="234" stroke="rgba(0,200,80,.1)" stroke-width="1"/>
+        <line x1="512" y1="241" x2="552" y2="241" stroke="rgba(0,200,80,.08)" stroke-width="1"/>
+        <!-- Info sheet right -->
+        <rect x="578" y="193" width="92" height="70" rx="1" fill="#0f1018"/>
+        <text x="584" y="207" fill="rgba(0,180,255,.5)" font-size="7" font-family="Share Tech Mono">PREVENÇÃO:</text>
+        <text x="584" y="220" fill="rgba(0,180,255,.38)" font-size="6.5" font-family="Share Tech Mono">• Preservativo</text>
+        <text x="584" y="232" fill="rgba(0,180,255,.35)" font-size="6.5" font-family="Share Tech Mono">• Diagnóstico</text>
+        <text x="584" y="244" fill="rgba(0,180,255,.32)" font-size="6.5" font-family="Share Tech Mono">• Informação</text>
+        <text x="584" y="256" fill="rgba(0,180,255,.28)" font-size="6.5" font-family="Share Tech Mono">• Tratamento</text>
+        <!-- Pins -->
+        <circle cx="504" cy="127" r="3.5" fill="#cc3333"/>
+        <circle cx="669" cy="130" r="3.5" fill="#33aa55"/>
+        <circle cx="506" cy="192" r="3.5" fill="#ccaa22"/>
+        <circle cx="671" cy="193" r="3.5" fill="#3355cc"/>
+        <!-- Glow border (hover) -->
+        <rect class="gb" x="488" y="113" width="202" height="169" fill="none" stroke="#00e5ff" stroke-width="2.5" filter="url(#fcyan)" rx="2"/>
+        <!-- Done check -->
+        <g class="dck">
+          <circle cx="682" cy="119" r="11" fill="#00ff88" filter="url(#fgreen)"/>
+          <text x="682" y="124" text-anchor="middle" fill="#000" font-size="11" font-weight="bold">✓</text>
+        </g>
+        <!-- Object label -->
+        <text class="rl" x="589" y="295" text-anchor="middle" fill="rgba(0,229,255,.48)" font-family="Orbitron,sans-serif" font-size="8" letter-spacing="3">QUADRO DE AVISOS</text>
+        <!-- Hover prompt -->
+        <text x="589" y="305" text-anchor="middle" fill="rgba(0,229,255,.22)" font-family="Share Tech Mono" font-size="7" class="gb">▶ CLIQUE PARA INTERAGIR</text>
+      </g>
+
+      <!-- ========== OBJECT 3: CABINET / ARMÁRIO (onclick=openChallenge(1)) ========== -->
+      <g id="obj-cabin" class="ro" onclick="openChallenge(1)" data-obj="1">
+        <!-- Cabinet 3D box -->
+        <!-- Right face (VP is to the right of cabinet) -->
+        <polygon points="182,438 198,423 198,306 182,321" fill="#060c18"/>
+        <!-- Top face -->
+        <polygon points="120,321 182,321 198,306 136,306" fill="#0c1928"/>
+        <!-- Front face -->
+        <rect x="120" y="321" width="62" height="117" fill="#091420"/>
+        <!-- Drawer separators -->
+        <line x1="120" y1="360" x2="182" y2="360" stroke="rgba(0,229,255,.13)" stroke-width="1"/>
+        <line x1="120" y1="399" x2="182" y2="399" stroke="rgba(0,229,255,.13)" stroke-width="1"/>
+        <!-- Drawer handles -->
+        <rect x="143" y="337" width="16" height="5" rx="2.5" fill="#1c3050" stroke="rgba(0,229,255,.25)" stroke-width=".5"/>
+        <rect x="143" y="376" width="16" height="5" rx="2.5" fill="#1c3050" stroke="rgba(0,229,255,.25)" stroke-width=".5"/>
+        <rect x="143" y="415" width="16" height="5" rx="2.5" fill="#1c3050" stroke="rgba(0,229,255,.25)" stroke-width=".5"/>
+        <!-- Medical cross icon -->
+        <rect x="144" y="343" width="14" height="5" rx="1" fill="rgba(0,229,255,.15)"/>
+        <rect x="148" y="339" width="6" height="13" rx="1" fill="rgba(0,229,255,.15)"/>
+        <!-- Cabinet edges highlight -->
+        <line x1="120" y1="321" x2="120" y2="438" stroke="rgba(0,229,255,.07)" stroke-width="1"/>
+        <line x1="182" y1="321" x2="182" y2="438" stroke="rgba(0,229,255,.05)" stroke-width=".5"/>
+        <!-- Glow border -->
+        <polygon class="gb" points="118,319 184,319 200,304 200,440 184,440 118,440" fill="none" stroke="#00e5ff" stroke-width="2.5" filter="url(#fcyan)"/>
+        <!-- Done check -->
+        <g class="dck">
+          <circle cx="192" cy="309" r="11" fill="#00ff88" filter="url(#fgreen)"/>
+          <text x="192" y="314" text-anchor="middle" fill="#000" font-size="11" font-weight="bold">✓</text>
+        </g>
+        <text class="rl" x="155" y="453" text-anchor="middle" fill="rgba(0,229,255,.48)" font-family="Orbitron,sans-serif" font-size="8" letter-spacing="3">ARMÁRIO</text>
+        <text x="155" y="463" text-anchor="middle" fill="rgba(0,229,255,.2)" font-family="Share Tech Mono" font-size="7" class="gb">▶ CLIQUE PARA INTERAGIR</text>
+      </g>
+
+      <!-- ========== OBJECT 4: COMPUTER DESK (onclick=openChallenge(0)) ========== -->
+      <g id="obj-comp" class="ro" onclick="openChallenge(0)" data-obj="0">
+        <!-- Desk 3D box -->
+        <!-- Right face -->
+        <polygon points="420,440 429,417 429,378 420,401" fill="#060e1a"/>
+        <!-- Top face -->
+        <polygon points="312,401 420,401 429,378 321,378" fill="#0c1c2e"/>
+        <!-- Front face (desk body) -->
+        <rect x="312" y="401" width="108" height="39" fill="#09152200"/>
+        <rect x="312" y="401" width="108" height="39" fill="#091522"/>
+        <!-- Desk legs hint -->
+        <rect x="316" y="435" width="6" height="8" fill="#070e1a"/>
+        <rect x="410" y="435" width="6" height="8" fill="#070e1a"/>
+
+        <!-- Monitor body — right face -->
+        <polygon points="398,398 405,380 405,330 398,348" fill="#060c18"/>
+        <!-- Monitor top -->
+        <polygon points="342,348 398,348 405,330 349,330" fill="#0b1826"/>
+        <!-- Monitor front face -->
+        <rect x="342" y="348" width="56" height="50" fill="#07111e"/>
+        <!-- Screen bezel -->
+        <rect x="344" y="350" width="52" height="46" rx="1" fill="#040c18"/>
+        <!-- Screen glow -->
+        <rect x="346" y="352" width="48" height="42" rx="1" fill="url(#gScreen)"/>
+        <!-- Screen content -->
+        <text x="370" y="367" text-anchor="middle" fill="rgba(0,229,255,.65)" font-size="7" font-family="Share Tech Mono">TERMINAL</text>
+        <rect x="348" y="370" width="44" height="1" fill="rgba(0,229,255,.25)"/>
+        <rect x="348" y="374" width="35" height="1" fill="rgba(0,229,255,.18)"/>
+        <rect x="348" y="378" width="40" height="1" fill="rgba(0,229,255,.15)"/>
+        <rect x="348" y="382" width="28" height="1" fill="rgba(0,229,255,.12)"/>
+        <text x="349" y="391" fill="rgba(0,229,255,.5)" font-size="5.5" font-family="Share Tech Mono">_</text>
+
+        <!-- Monitor stand -->
+        <rect x="362" y="398" width="18" height="5" fill="#0b1828"/>
+        <rect x="357" y="401" width="28" height="4" rx="1" fill="#0e1e30"/>
+
+        <!-- Keyboard on desk top face area -->
+        <rect x="320" y="412" width="74" height="16" rx="2" fill="#080f1c"/>
+        <rect x="323" y="414" width="68" height="12" rx="1" fill="#060c18"/>
+        <line x1="326" y1="417" x2="388" y2="417" stroke="rgba(0,229,255,.09)" stroke-width=".7"/>
+        <line x1="326" y1="421" x2="388" y2="421" stroke="rgba(0,229,255,.07)" stroke-width=".7"/>
+        <line x1="326" y1="425" x2="388" y2="425" stroke="rgba(0,229,255,.06)" stroke-width=".7"/>
+        <!-- Mouse -->
+        <ellipse cx="404" cy="423" rx="7" ry="9" fill="#080f1c" stroke="rgba(0,229,255,.08)" stroke-width=".5"/>
+        <line x1="404" y1="416" x2="404" y2="428" stroke="rgba(0,229,255,.08)" stroke-width=".5"/>
+
+        <!-- Glow border -->
+        <rect class="gb" x="308" y="376" width="125" height="70" fill="none" stroke="#00e5ff" stroke-width="2.5" filter="url(#fcyan)"/>
+        <!-- Done check -->
+        <g class="dck">
+          <circle cx="425" cy="382" r="11" fill="#00ff88" filter="url(#fgreen)"/>
+          <text x="425" y="387" text-anchor="middle" fill="#000" font-size="11" font-weight="bold">✓</text>
+        </g>
+        <text class="rl" x="368" y="457" text-anchor="middle" fill="rgba(0,229,255,.48)" font-family="Orbitron,sans-serif" font-size="8" letter-spacing="3">COMPUTADOR</text>
+        <text x="368" y="467" text-anchor="middle" fill="rgba(0,229,255,.2)" font-family="Share Tech Mono" font-size="7" class="gb">▶ CLIQUE PARA INTERAGIR</text>
+      </g>
+
+      <!-- ========== OBJECT 5: MEDICAL KIT (onclick=openChallenge(3)) ========== -->
+      <g id="obj-medkit" class="ro" onclick="openChallenge(3)" data-obj="3">
+        <!-- Box 3D — LEFT face visible (VP to left of kit) -->
+        <!-- Left face -->
+        <polygon points="640,445 625,430 625,376 640,391" fill="#0d0607"/>
+        <!-- Top face -->
+        <polygon points="640,391 718,391 703,376 625,376" fill="#160a0b"/>
+        <!-- Front face -->
+        <rect x="640" y="391" width="78" height="54" fill="#100808"/>
+        <!-- Red cross on front face -->
+        <rect x="661" y="403" width="36" height="12" rx="2" fill="#cc1515"/>
+        <rect x="673" y="397" width="12" height="24" rx="2" fill="#cc1515"/>
+        <!-- Cross glow -->
+        <rect x="661" y="403" width="36" height="12" rx="2" fill="rgba(255,0,0,.15)" filter="url(#fred)"/>
+        <rect x="673" y="397" width="12" height="24" rx="2" fill="rgba(255,0,0,.15)" filter="url(#fred)"/>
+        <!-- Handle on top -->
+        <path d="M 660,391 Q 660,375 679,375 Q 698,375 698,391" fill="none" stroke="#2a1010" stroke-width="5" stroke-linecap="round"/>
+        <path d="M 660,391 Q 660,375 679,375 Q 698,375 698,391" fill="none" stroke="#441818" stroke-width="3" stroke-linecap="round"/>
+        <!-- Clasp at center of handle -->
+        <rect x="673" y="372" width="12" height="8" rx="2" fill="#1a0a0a" stroke="rgba(255,80,80,.3)" stroke-width=".5"/>
+        <!-- Box edges -->
+        <line x1="640" y1="391" x2="640" y2="445" stroke="rgba(255,80,80,.08)" stroke-width="1"/>
+        <line x1="718" y1="391" x2="718" y2="445" stroke="rgba(255,80,80,.06)" stroke-width=".5"/>
+        <!-- Stethoscope icon on side (left face) -->
+        <circle cx="632" cy="408" r="4" fill="none" stroke="rgba(255,80,80,.2)" stroke-width="1"/>
+        <line x1="636" y1="408" x2="638" y2="414" stroke="rgba(255,80,80,.2)" stroke-width="1"/>
+        <!-- Glow border -->
+        <polygon class="gb" points="638,389 720,389 720,447 638,447 623,432 623,374 638,389" fill="none" stroke="#00e5ff" stroke-width="2.5" filter="url(#fcyan)"/>
+        <!-- Done check -->
+        <g class="dck">
+          <circle cx="710" cy="381" r="11" fill="#00ff88" filter="url(#fgreen)"/>
+          <text x="710" y="386" text-anchor="middle" fill="#000" font-size="11" font-weight="bold">✓</text>
+        </g>
+        <text class="rl" x="678" y="460" text-anchor="middle" fill="rgba(0,229,255,.48)" font-family="Orbitron,sans-serif" font-size="8" letter-spacing="3">KIT MÉDICO</text>
+        <text x="678" y="470" text-anchor="middle" fill="rgba(0,229,255,.2)" font-family="Share Tech Mono" font-size="7" class="gb">▶ CLIQUE PARA INTERAGIR</text>
+      </g>
+
+      <!-- ========== ROOM INSTRUCTIONS ========== -->
+      <text x="450" y="540" text-anchor="middle" fill="rgba(0,229,255,.2)" font-family="Orbitron,sans-serif" font-size="8" letter-spacing="4">INVESTIGUE OS OBJETOS PARA COLETAR OS CÓDIGOS</text>
+
+    </svg>
+  </div>
+
+  <button class="btn-final" id="btn-final" onclick="goToFinal()">🔓 &nbsp; INSERIR SENHA FINAL</button>
+</div>
+
+<!-- ===== SCREEN 3: CHALLENGE ===== -->
+<div id="s-challenge" class="screen">
+  <button class="bback" onclick="go('s-room')">← VOLTAR</button>
+  <div class="cpanel">
+    <div class="cbar"></div>
+    <div class="cbody">
+      <div class="ctag" id="ctag">DESAFIO 1 — COMPUTADOR</div>
+      <span class="cico" id="cico">💻</span>
+      <div class="cq" id="cq">Pergunta aqui</div>
+      <div class="copts" id="copts"></div>
+      <div class="cfb" id="cfb">
+        <span style="font-size:1.2rem">✦</span>
+        <span class="cfbt" id="cfbt">Feedback</span>
+      </div>
+      <div class="ccode" id="ccode">
+        <span class="cclbl">CÓDIGO OBTIDO</span>
+        <span class="ccnum" id="ccnum">0</span>
+      </div>
+      <button class="bcont" id="bcont" onclick="continueAfterChallenge()">▶ CONTINUAR</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== SCREEN 4: FINAL PASSWORD ===== -->
+<div id="s-final" class="screen">
+  <div class="fwrap">
+    <div class="fttl">▶ INSERIR SENHA DE ACESSO</div>
+    <!-- SVG Door -->
+    <svg class="fdoor" width="150" height="198" viewBox="0 0 150 198">
+      <defs>
+        <linearGradient id="doorG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#0e1e30"/>
+          <stop offset="100%" stop-color="#080f1e"/>
+        </linearGradient>
+      </defs>
+      <!-- Frame -->
+      <rect x="3" y="3" width="144" height="192" rx="2" fill="#0a1828" stroke="#00e5ff" stroke-width="1.5"/>
+      <!-- Door face -->
+      <rect x="10" y="10" width="130" height="178" rx="1" fill="url(#doorG)"/>
+      <!-- Upper panels -->
+      <rect x="18" y="18" width="50" height="72" rx="1" fill="#0b1525" stroke="rgba(0,229,255,.1)" stroke-width="1"/>
+      <rect x="80" y="18" width="50" height="72" rx="1" fill="#0b1525" stroke="rgba(0,229,255,.1)" stroke-width="1"/>
+      <!-- Lower panel -->
+      <rect x="18" y="102" width="112" height="78" rx="1" fill="#0b1525" stroke="rgba(0,229,255,.1)" stroke-width="1"/>
+      <!-- Handle -->
+      <rect x="106" y="91" width="9" height="24" rx="4.5" fill="#2a4a70" stroke="rgba(0,229,255,.3)" stroke-width=".8"/>
+      <!-- Keypad -->
+      <rect x="95" y="84" width="26" height="20" rx="2" fill="#0c1c30" stroke="#00e5ff" stroke-width="1"/>
+      <rect x="99" y="88" width="5" height="4" rx="1" fill="rgba(0,229,255,.3)"/>
+      <rect x="107" y="88" width="5" height="4" rx="1" fill="rgba(255,100,100,.3)"/>
+      <rect x="99" y="95" width="5" height="4" rx="1" fill="rgba(0,229,255,.2)"/>
+      <rect x="107" y="95" width="5" height="4" rx="1" fill="rgba(0,229,255,.2)"/>
+      <!-- Lock -->
+      <rect x="56" y="87" width="26" height="22" rx="3" fill="#14263a" stroke="rgba(0,229,255,.4)" stroke-width="1"/>
+      <path d="M63,87 Q63,78 69,78 Q75,78 75,87" fill="none" stroke="rgba(0,229,255,.5)" stroke-width="2"/>
+      <circle cx="69" cy="96" r="4" fill="rgba(0,0,0,.4)" stroke="rgba(0,229,255,.3)" stroke-width="1"/>
+      <rect x="67" y="97" width="4" height="6" rx="1" fill="rgba(0,229,255,.4)"/>
+      <!-- Cyan glow outline -->
+      <rect x="3" y="3" width="144" height="192" rx="2" fill="none" stroke="rgba(0,229,255,.15)" stroke-width="8"/>
+    </svg>
+    <div class="finst">COMBINE OS 4 CÓDIGOS COLETADOS</div>
+    <div class="pwrow">
+      <input class="dig" id="d0" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off"/>
+      <input class="dig" id="d1" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off"/>
+      <input class="dig" id="d2" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off"/>
+      <input class="dig" id="d3" type="text" maxlength="1" inputmode="numeric" pattern="[0-9]" autocomplete="off"/>
+    </div>
+    <button class="bunlock" onclick="checkPassword()">🔓 DESBLOQUEAR</button>
+    <div class="fmsg" id="fmsg"></div>
+    <button class="bhint" onclick="showHint()">💡 Ver dica</button>
+    <button class="bback" style="position:static;margin-top:-.5rem" onclick="go('s-room')">← VOLTAR À SALA</button>
+  </div>
+</div>
+
+<!-- ===== SCREEN 5: VICTORY ===== -->
+<div id="s-victory" class="screen">
+  <div class="vinner">
+    <div class="vbadge">🏆</div>
+    <div class="vttl">ACESSO LIBERADO!</div>
+    <div class="vsub">MISSÃO CONCLUÍDA</div>
+    <div class="vfacts">
+      <span class="vftl">◈ O QUE APRENDEMOS HOJE ◈</span>
+      <div class="vf">O <strong style="color:#00e5ff">preservativo</strong> é a principal forma de prevenção das ISTs.</div>
+      <div class="vf">Muitas ISTs são <strong style="color:#00e5ff">assintomáticas</strong> — a pessoa pode ter sem saber.</div>
+      <div class="vf">A <strong style="color:#00e5ff">sífilis</strong> é uma IST causada pela bactéria <em>Treponema pallidum</em>.</div>
+      <div class="vf">O <strong style="color:#00e5ff">diagnóstico precoce</strong> com exames é fundamental para o tratamento.</div>
+      <div class="vf" style="margin-top:.5rem;color:rgba(0,229,255,.6)">Informe-se, cuide-se e proteja quem você ama! 💙</div>
+    </div>
+    <button class="brestart" onclick="restartGame()">↺ JOGAR NOVAMENTE</button>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// DATA
+// ============================================================
+const CHALLENGES = [
+  {
+    id: 0, svgId: 'obj-comp',
+    label: 'DESAFIO 1 — COMPUTADOR', icon: '💻',
+    question: 'Qual método ajuda a prevenir a maioria das ISTs?',
+    opts: [
+      {k:'A', t:'Compartilhar objetos pessoais'},
+      {k:'B', t:'Uso do preservativo (camisinha)'},
+      {k:'C', t:'Automedicação'},
+      {k:'D', t:'Evitar fazer exames médicos'}
+    ],
+    correct: 1,
+    code: '2',
+    feedback: 'O preservativo (masculino ou feminino) é uma das principais formas de prevenção das ISTs, pois cria uma barreira física contra os agentes infecciosos.'
+  },
+  {
+    id: 1, svgId: 'obj-cabin',
+    label: 'DESAFIO 2 — ARMÁRIO', icon: '🗄️',
+    question: 'Uma pessoa pode ter uma IST sem apresentar nenhum sintoma visível?',
+    opts: [
+      {k:'A', t:'Sim, isso é possível'},
+      {k:'B', t:'Não, sempre aparecem sintomas'}
+    ],
+    correct: 0,
+    code: '4',
+    feedback: 'Sim! Muitas ISTs, como clamídia, HPV e herpes, podem ser assintomáticas por longos períodos. Por isso os exames regulares são tão importantes.'
+  },
+  {
+    id: 2, svgId: 'obj-board',
+    label: 'DESAFIO 3 — QUADRO DE AVISOS', icon: '📋',
+    question: 'Qual destas doenças é uma IST (Infecção Sexualmente Transmissível)?',
+    opts: [
+      {k:'A', t:'Dengue'},
+      {k:'B', t:'Catapora'},
+      {k:'C', t:'Sífilis'},
+      {k:'D', t:'Sarampo'}
+    ],
+    correct: 2,
+    code: '5',
+    feedback: 'A sífilis é uma IST causada pela bactéria Treponema pallidum, transmitida principalmente por contato sexual. As demais doenças citadas são transmitidas por outros meios.'
+  },
+  {
+    id: 3, svgId: 'obj-medkit',
+    label: 'DESAFIO 4 — KIT MÉDICO', icon: '🩺',
+    question: 'Qual atitude é recomendada para o diagnóstico precoce das ISTs?',
+    opts: [
+      {k:'A', t:'Ignorar os sintomas e esperar'},
+      {k:'B', t:'Buscar informações apenas na internet'},
+      {k:'C', t:'Realizar exames de saúde regularmente'},
+      {k:'D', t:'Tomar remédios sem orientação médica'}
+    ],
+    correct: 2,
+    code: '8',
+    feedback: 'Realizar exames de saúde regularmente é fundamental para o diagnóstico precoce, permitindo tratamento adequado e evitando a transmissão para outras pessoas.'
+  }
+];
+
+// ============================================================
+// STATE
+// ============================================================
+const STATE = {
+  codes: ['', '', '', ''],
+  done: [false, false, false, false],
+  current: -1
+};
+
+// ============================================================
+// PARTICLES
+// ============================================================
+(function initParticles() {
+  const cvs = document.getElementById('cvs');
+  const ctx = cvs.getContext('2d');
+  let W, H, pts;
+
+  function resize() {
+    W = cvs.width = window.innerWidth;
+    H = cvs.height = window.innerHeight;
+  }
+
+  function mkPts() {
+    pts = Array.from({length: 55}, () => ({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: Math.random() * 1.4 + 0.4,
+      s: Math.random() * 0.35 + 0.08,
+      o: Math.random() * 0.35 + 0.08,
+      drift: (Math.random() - 0.5) * 0.2
+    }));
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    pts.forEach(p => {
+      p.y -= p.s;
+      p.x += p.drift;
+      if (p.y < -4) { p.y = H + 4; p.x = Math.random() * W; }
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(0, 229, 255, ${p.o})`;
+      ctx.fill();
+    });
+    requestAnimationFrame(draw);
+  }
+
+  window.addEventListener('resize', () => { resize(); mkPts(); });
+  resize();
+  mkPts();
+  draw();
+})();
+
+// ============================================================
+// SCREEN MANAGEMENT
+// ============================================================
+function go(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function startGame() {
+  resetState();
+  go('s-room');
+}
+
+function resetState() {
+  STATE.codes = ['', '', '', ''];
+  STATE.done = [false, false, false, false];
+  STATE.current = -1;
+  // Reset HUD
+  ['cb0','cb1','cb2','cb3'].forEach(id => {
+    const el = document.getElementById(id);
+    el.textContent = '—';
+    el.classList.remove('lit');
+  });
+  // Reset SVG objects
+  CHALLENGES.forEach(ch => {
+    const obj = document.getElementById(ch.svgId);
+    if (obj) {
+      obj.classList.remove('done');
+      obj.querySelectorAll('.dck').forEach(el => el.style.opacity = '0');
+    }
+  });
+  // Reset door
+  const door = document.getElementById('obj-door');
+  if (door) door.classList.remove('unlocked');
+  // Reset final button
+  document.getElementById('btn-final').classList.remove('vis');
+  // Reset progress bar
+  document.getElementById('pgbar').style.width = '0';
+}
+
+// ============================================================
+// CHALLENGE
+// ============================================================
+function openChallenge(idx) {
+  if (STATE.done[idx]) {
+    // Already done — show a quick flash on the object
+    const obj = document.getElementById(CHALLENGES[idx].svgId);
+    if (obj) {
+      obj.style.filter = 'brightness(1.5)';
+      setTimeout(() => obj.style.filter = '', 300);
+    }
+    return;
+  }
+  STATE.current = idx;
+  renderChallenge(idx);
+  go('s-challenge');
+}
+
+function renderChallenge(idx) {
+  const ch = CHALLENGES[idx];
+  document.getElementById('ctag').textContent = ch.label;
+  document.getElementById('cico').textContent = ch.icon;
+  document.getElementById('cq').textContent = ch.question;
+
+  const container = document.getElementById('copts');
+  container.innerHTML = '';
+  ch.opts.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'opt';
+    btn.innerHTML = `<span class="okey">${opt.k}</span>${opt.t}`;
+    btn.addEventListener('click', () => checkAnswer(i));
+    container.appendChild(btn);
+  });
+
+  // Reset feedback/code/button visibility
+  document.getElementById('cfb').className = 'cfb';
+  document.getElementById('ccode').className = 'ccode';
+  document.getElementById('bcont').className = 'bcont';
+}
+
+function checkAnswer(selected) {
+  const ch = CHALLENGES[STATE.current];
+  const opts = document.querySelectorAll('.opt');
+
+  // Disable all
+  opts.forEach(o => o.classList.add('dis'));
+
+  if (selected === ch.correct) {
+    // Correct!
+    opts[selected].classList.add('correct');
+    document.getElementById('cfbt').textContent = ch.feedback;
+    document.getElementById('cfb').classList.add('show');
+    document.getElementById('ccnum').textContent = ch.code;
+    document.getElementById('ccode').classList.add('show');
+    document.getElementById('bcont').classList.add('show');
+
+    // Update state
+    STATE.codes[STATE.current] = ch.code;
+    STATE.done[STATE.current] = true;
+
+    // Update HUD
+    const cb = document.getElementById('cb' + STATE.current);
+    cb.textContent = ch.code;
+    cb.classList.add('lit');
+
+    // Mark SVG object as done
+    const obj = document.getElementById(ch.svgId);
+    if (obj) {
+      obj.classList.add('done');
+      obj.querySelectorAll('.dck').forEach(el => el.style.opacity = '1');
+    }
+
+    // Update progress
+    const doneCount = STATE.done.filter(Boolean).length;
+    document.getElementById('pgbar').style.width = (doneCount / 4 * 100) + '%';
+
+    // All done?
+    if (STATE.done.every(Boolean)) {
+      document.getElementById('btn-final').classList.add('vis');
+      const door = document.getElementById('obj-door');
+      if (door) door.classList.add('unlocked');
+    }
+
+  } else {
+    // Wrong
+    opts[selected].classList.add('wrong');
+    // Re-enable others after delay
+    setTimeout(() => {
+      opts.forEach(o => {
+        if (!o.classList.contains('wrong')) o.classList.remove('dis');
+      });
+    }, 800);
+    // Shake the panel
+    const panel = document.querySelector('.cpanel');
+    panel.animate([
+      {transform:'translateX(0)'},
+      {transform:'translateX(-7px)'},
+      {transform:'translateX(7px)'},
+      {transform:'translateX(-5px)'},
+      {transform:'translateX(5px)'},
+      {transform:'translateX(0)'}
+    ], {duration: 420, easing: 'ease-in-out'});
+  }
+}
+
+function continueAfterChallenge() {
+  go('s-room');
+}
+
+// ============================================================
+// FINAL PASSWORD
+// ============================================================
+function goToFinal() {
+  go('s-final');
+  document.querySelectorAll('.dig').forEach(d => d.value = '');
+  document.getElementById('fmsg').className = 'fmsg';
+  document.getElementById('d0').focus();
+}
+
+function checkPassword() {
+  const pw = ['d0','d1','d2','d3'].map(id => document.getElementById(id).value).join('');
+  const correct = CHALLENGES.map(c => c.code).join(''); // "2458"
+  const msg = document.getElementById('fmsg');
+
+  if (pw === correct) {
+    msg.className = 'fmsg ok';
+    msg.textContent = '🔓 ACESSO LIBERADO! MISSÃO CONCLUÍDA!';
+    setTimeout(() => go('s-victory'), 1600);
+  } else {
+    msg.className = 'fmsg no';
+    msg.textContent = 'Senha incorreta. Revise os desafios.';
+    // Shake inputs
+    document.querySelector('.pwrow').animate([
+      {transform:'translateX(0)'},{transform:'translateX(-8px)'},{transform:'translateX(8px)'},
+      {transform:'translateX(-5px)'},{transform:'translateX(5px)'},{transform:'translateX(0)'}
+    ], {duration: 400, easing:'ease-in-out'});
+  }
+}
+
+function showHint() {
+  const collected = CHALLENGES.map((ch, i) => STATE.done[i] ? ch.code : '?').join('  ');
+  alert(`Dica: Os códigos coletados são: ${collected}\n\nOrdem: Computador → Armário → Quadro → Kit Médico`);
+}
+
+function restartGame() {
+  go('s-menu');
+}
+
+// ============================================================
+// DIGIT INPUT NAVIGATION
+// ============================================================
+const digits = document.querySelectorAll('.dig');
+digits.forEach((d, i) => {
+  d.addEventListener('input', () => {
+    // Only allow digits
+    d.value = d.value.replace(/[^0-9]/g, '');
+    if (d.value && i < digits.length - 1) digits[i + 1].focus();
+  });
+  d.addEventListener('keydown', e => {
+    if (e.key === 'Backspace' && !d.value && i > 0) digits[i - 1].focus();
+    if (e.key === 'Enter') checkPassword();
+    if (e.key === 'ArrowLeft' && i > 0) digits[i - 1].focus();
+    if (e.key === 'ArrowRight' && i < digits.length - 1) digits[i + 1].focus();
+  });
+});
+
+// ============================================================
+// SVG ROOM: Tooltip on hover (accessibility)
+// ============================================================
+document.querySelectorAll('.ro').forEach(obj => {
+  const labelMap = {
+    'obj-comp': 'Computador — Clique para o Desafio 1',
+    'obj-cabin': 'Armário — Clique para o Desafio 2',
+    'obj-board': 'Quadro de Avisos — Clique para o Desafio 3',
+    'obj-medkit': 'Kit Médico — Clique para o Desafio 4'
+  };
+  if (labelMap[obj.id]) {
+    obj.setAttribute('aria-label', labelMap[obj.id]);
+    obj.setAttribute('tabindex', '0');
+    obj.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') obj.click();
+    });
+  }
+});
+</script>
+</body>
+</html>
